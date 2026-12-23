@@ -49,7 +49,7 @@ test('every call is a POST of JSON with the Basic credentials', async () => {
   assert.equal(await client.version(), 'v1.76.1');
   assert.equal(requests[0].url, 'http://192.0.2.10:5572/core/version');
   assert.equal(requests[0].method, 'POST');
-  assert.equal(requests[0].body, '{}');
+  assert.equal(requests[0].body, '{"_group":"gladys"}', 'our calls in the group "gladys"');
   assert.equal(
     requests[0].headers.Authorization,
     `Basic ${Buffer.from('gladys:secret').toString('base64')}`,
@@ -65,7 +65,15 @@ test('the ids of its own calls are kept, not the one of a transfer started', asy
   await client.version();
   assert.deepEqual([...client.ownIds], [1]);
   const started = await clientOf('sync-started');
-  assert.equal(await started.client.start('sync', 'alpha:', 'beta:mirror'), 8);
+  assert.deepEqual(await started.client.start('sync', 'alpha:', 'beta:mirror'), {
+    id: 8,
+    executeId: '8cb5b07a-d2f9-4c77-887d-8cf0c5081053',
+  });
+  assert.equal(
+    JSON.parse(started.requests[0].body)._group,
+    undefined,
+    'the transfer keeps its group',
+  );
   assert.deepEqual([...started.client.ownIds], []);
   assert.equal(JSON.parse(started.requests[0].body)._async, true);
   assert.match(started.requests[0].url, /\/sync\/sync$/);
@@ -123,7 +131,7 @@ test('the remotes and their space; a backend without "about" is no error', async
     used: 380_000_000_000,
     free: 120_000_000_000,
   });
-  assert.deepEqual(JSON.parse(alpha.requests[0].body), { fs: 'alpha:' });
+  assert.deepEqual(JSON.parse(alpha.requests[0].body), { fs: 'alpha:', _group: 'gladys' });
   assert.deepEqual(await (await clientOf('about-unsupported')).client.about('nos3'), {
     supported: false,
   });

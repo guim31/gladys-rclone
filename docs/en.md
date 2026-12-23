@@ -111,7 +111,8 @@ the values its storage gives:
 
 The **Rclone** widget shows the **Jobs running** and the **Speed**, the
 **Last job** (green or red), the free space of each remote (orange below 10 %),
-one button per transfer (a sync asks for a confirmation) and **Refresh**. Its
+one button per transfer (a sync only when allowed, and it asks for a
+confirmation) and **Refresh**. Its
 settings hide the remotes or the transfer buttons.
 
 ## Scenes

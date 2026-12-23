@@ -19,7 +19,8 @@
 //
 // rclone turns every call into a job (its id comes back in the
 // X-Rclone-Jobid header), the integration's own reads included: the client
-// keeps the ids of its own calls so that the hub does not take them for work.
+// keeps the ids of its own calls, and puts them in the stats group "gladys"
+// (`_group`), so that the hub does not take them for work.
 // rclone forgets a finished job after a minute (--rc-job-expire-duration).
 // -----------------------------------------------------------------------------
 
@@ -184,6 +185,9 @@ export function parseAbout(body) {
 
 // --- The client ----------------------------------------------------------------------
 
+/** The stats group of the integration's own calls (`_group`). */
+export const OWN_GROUP = 'gladys';
+
 // How many ids of our own calls are remembered: a cycle makes a handful of
 // calls, and rclone forgets a job after a minute.
 const OWN_IDS_KEPT = 500;
@@ -221,7 +225,9 @@ export class RcloneClient {
       response = await this.request(`${this.base}/${method}`, {
         method: 'POST',
         headers,
-        body: JSON.stringify(params),
+        // Our own calls go to the stats group "gladys": a call abandoned
+        // after a timeout, still running in rclone, is not taken for work.
+        body: JSON.stringify(own ? { ...params, _group: OWN_GROUP } : params),
         timeoutMs,
       });
     } catch (err) {
@@ -318,14 +324,14 @@ export class RcloneClient {
 
   /**
    * The space of a remote; `{ supported: false }` when its backend has no
-   * "about" (S3, SFTP without df…). A cloud may take its time: 30 seconds.
+   * "about" (S3, SFTP without df…). A cloud may take its time: 20 seconds.
    */
   async about(remote) {
     try {
       return {
         supported: true,
         ...parseAbout(
-          await this.call('operations/about', { fs: `${remote}:` }, { timeoutMs: 30_000 }),
+          await this.call('operations/about', { fs: `${remote}:` }, { timeoutMs: 20_000 }),
         ),
       };
     } catch (err) {
@@ -339,7 +345,8 @@ export class RcloneClient {
   /**
    * Start a copy or a sync in the background.
    * @param {'copy'|'sync'} mode
-   * @returns {Promise<number>} the job id
+   * @returns {Promise<{ id: number, executeId: string|null }>} the job, and
+   *   the run of rclone it belongs to
    */
   async start(mode, source, destination) {
     const body = await this.call(
@@ -351,6 +358,9 @@ export class RcloneClient {
     if (!Number.isInteger(body.jobid)) {
       throw new RcloneError(ERROR_KINDS.NOT_RCLONE, 'No job id in the answer');
     }
-    return body.jobid;
+    return {
+      id: body.jobid,
+      executeId: typeof body.executeId === 'string' ? body.executeId : null,
+    };
   }
 }

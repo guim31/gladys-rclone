@@ -119,7 +119,7 @@ Backblaze B2), nur mit den Werten, die sein Speicher liefert:
 Das Widget **Rclone** zeigt die **Laufende Aufträge** und die
 **Geschwindigkeit**, den **Letzter Auftrag** (grün oder rot), den freien
 Speicher jedes Remotes (orange unter 10 %), einen Knopf pro Übertragung (eine
-Synchronisierung fragt nach) und **Aktualisieren**. In seinen Einstellungen
+Synchronisierung nur, wenn erlaubt, und sie fragt nach) und **Aktualisieren**. In seinen Einstellungen
 kannst du die Remotes oder die Übertragungsknöpfe ausblenden.
 
 ## Szenen

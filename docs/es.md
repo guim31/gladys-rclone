@@ -116,7 +116,7 @@ solo con los valores que da su almacenamiento:
 El widget **Rclone** muestra las **Tareas en curso** y la **Velocidad**, la
 **Última tarea** (en verde o en rojo), el espacio libre de cada remoto (en
 naranja por debajo del 10 %), un botón por transferencia (una sincronización
-pide confirmación) y **Actualizar**. Sus ajustes ocultan los remotos o los
+solo si está permitida, y pide confirmación) y **Actualizar**. Sus ajustes ocultan los remotos o los
 botones de transferencia.
 
 ## Escenas

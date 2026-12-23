@@ -26,7 +26,7 @@ the notes of the version's GitHub Release.
   configuration, started in the background. A sync, which deletes at the
   destination, only starts once "Allow sync" is enabled (off by default).
 - Dashboard widget: jobs running, speed, last job, free space of each remote,
-  a button per transfer (a sync asks for a confirmation), Refresh.
+  a button per transfer (a sync only when allowed, with a confirmation), Refresh.
 - "Test the connection" action; texts and documentation in English, French,
   German and Spanish.
 

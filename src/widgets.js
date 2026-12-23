@@ -7,12 +7,13 @@
 //
 // Budget (8 components, 2 texts): two tiles (jobs running, speed), one text
 // when rclone does not answer, one status list (the last job, then a row per
-// remote that tells its space, nine at most), one button per transfer
-// configured (three at most) and a Refresh button. The remotes and the
-// transfer buttons can be hidden in the widget settings.
+// remote that tells its space, nine at most), one button per transfer that
+// can start (three at most; a sync only once allowed) and a Refresh button.
+// The remotes and the transfer buttons can be hidden in the widget settings.
 // -----------------------------------------------------------------------------
 
 import { WIDGET_COLORS } from '@gladysassistant/integration-sdk';
+import { spaceKeys } from './devices.js';
 import { WIDGET_KEY } from './hub.js';
 import {
   ActionFailure,
@@ -150,7 +151,7 @@ async function get(hub, { settings = {}, language = 'en' }) {
   const items = [lastJobRow(hub, language)];
   if (shown(settings.show_remotes)) {
     const remotes = [...hub.remotes.values()]
-      .filter((remote) => remote.space || remote.failed)
+      .filter((remote) => spaceKeys(remote.space).length > 0 || remote.failed)
       .sort((a, b) => a.name.localeCompare(b.name));
     const rows = remotes.length > MAX_REMOTE_ROWS ? remotes.slice(0, MAX_REMOTE_ROWS - 1) : remotes;
     items.push(...rows.map((remote) => remoteRow(remote, language)));
@@ -166,11 +167,11 @@ async function get(hub, { settings = {}, language = 'en' }) {
   components.push({ type: 'status', items });
 
   if (shown(settings.show_buttons)) {
-    for (const transfer of hub.configuredTransfers()) {
+    for (const transfer of hub.startableTransfers()) {
       const sync = transfer.mode === 'sync';
       components.push({
         type: 'button',
-        label: fit(hub.transferName(transfer), 24),
+        label: fit(hub.transferName(transfer, language), 24),
         icon: sync ? 'repeat' : 'copy',
         style: 'secondary',
         // A sync deletes at the destination: the dashboard asks first.
@@ -202,10 +203,13 @@ async function action(hub, { actionKey }) {
   if (!slot) {
     throw new Error(`Unknown action ${actionKey}`);
   }
-  const { name } = await hub.startTransfer(slot);
+  const { transfer } = await hub.startTransfer(slot);
   return {
     message: Object.fromEntries(
-      Object.entries(STARTED_TEXT).map(([language, text]) => [language, text(name)]),
+      Object.entries(STARTED_TEXT).map(([language, text]) => [
+        language,
+        text(hub.transferName(transfer, language)),
+      ]),
     ),
   };
 }

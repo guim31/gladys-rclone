@@ -66,18 +66,20 @@ export class FakeRclone {
     this.global = { ...zeroStats(), bytes: 123_456_789, errors: 2, transfers: 12 };
     this.transferring = [];
     this.down = false;
+    /** @type {Set<string>} methods whose job keeps running after the call */
+    this.slow = new Set();
     /** @type {{ method: string, params: object }[]} */
     this.requests = [];
     this.request = this.request.bind(this);
   }
 
-  newJob({ running = false, stats = zeroStats() } = {}) {
+  newJob({ running = false, stats = zeroStats(), group = null } = {}) {
     const id = this.nextId;
     this.nextId += 1;
     const now = this.now();
     this.jobs.set(id, {
       id,
-      group: `job/${id}`,
+      group: group ?? `job/${id}`,
       finished: !running,
       success: !running,
       error: '',
@@ -169,7 +171,8 @@ export class FakeRclone {
       return json(404, { error: `couldn't find method "${method}"`, input: params, path: method });
     }
     const async = (method === 'sync/copy' || method === 'sync/sync') && params._async === true;
-    const id = this.newJob({ running: async });
+    // A call answered late (an "about" of a slow cloud) runs on in rclone.
+    const id = this.newJob({ running: async || this.slow.has(method), group: params._group });
     const fail = (error) => json(500, { error, input: params, path: method, status: 500 }, id);
 
     switch (method) {
@@ -217,6 +220,11 @@ export class FakeRclone {
         }
         if (remote.error) {
           return fail(remote.error);
+        }
+        if (remote.hang) {
+          // A cloud that does not answer: the call times out on our side,
+          // its job runs on in rclone.
+          throw Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT' });
         }
         return json(200, remote.about, id);
       }

@@ -31,7 +31,7 @@ import {
   serverIds,
   serverValues,
 } from './devices.js';
-import { ERROR_KINDS, RcloneClient, RcloneError } from './rclone/client.js';
+import { ERROR_KINDS, OWN_GROUP, RcloneClient, RcloneError } from './rclone/client.js';
 import { hostOf, normalizeConfig } from './config.js';
 import { ProblemLog } from './problems.js';
 import {
@@ -71,6 +71,9 @@ export const HUB_TIMINGS = {
 
 const MAX_TRANSPORTS_PER_REQUEST = 100;
 
+/** A job is known by the run of rclone (executeId) and its id in that run. */
+const jobKey = (executeId, id) => `${executeId ?? '-'}/${id}`;
+
 /** A job that moved files: worth announcing even when started elsewhere. */
 const didWork = (stats) =>
   Boolean(
@@ -98,6 +101,8 @@ export class RcloneHub {
     this.client = null;
     this.signature = null;
     this.reset();
+    /** @type {Set<string>} transfers being started: one start at a time each */
+    this.starting = new Set();
     this.transports = new Map();
     this.connection = null;
     this.discovered = null;
@@ -108,20 +113,26 @@ export class RcloneHub {
     this.problems = new ProblemLog(logger);
   }
 
-  /** Forget everything read from a server (another one is configured). */
-  reset() {
+  /**
+   * Forget what was read from rclone. Another server: everything. The same
+   * server with other credentials: the jobs followed stay, the run of rclone
+   * (executeId) tells whether they are still there.
+   */
+  reset({ keepJobs = false } = {}) {
+    if (!keepJobs) {
+      this.executeId = null;
+      /** @type {Map<string, object>} the jobs followed, by run and id (jobKey) */
+      this.jobs = new Map();
+      this.lastJob = null;
+    }
     this.version = null;
-    this.executeId = null;
     this.stats = null;
     /** @type {Map<string, { name: string, space: object|null, failed: boolean }>} */
     this.remotes = new Map();
     this.remotesAt = 0;
     this.aboutDue = true;
-    /** @type {Map<number, object>} the jobs followed, by id */
-    this.jobs = new Map();
     /** @type {Set<number>} calls of other clients, seen ended: not work */
     this.ignored = new Set();
-    this.lastJob = null;
     this.readAt = 0;
     this.error = null;
     this.polling = null;
@@ -145,6 +156,7 @@ export class RcloneHub {
 
   async reconfigure(config) {
     const languageChanged = this.signature !== null && this.config.language !== config.language;
+    const sameServer = this.signature !== null && this.config.url === config.url;
     this.config = config;
     const signature = JSON.stringify([config.url, config.username, config.password]);
     if (signature !== this.signature) {
@@ -157,7 +169,7 @@ export class RcloneHub {
             request: this.request,
           })
         : null;
-      this.reset();
+      this.reset({ keepJobs: sameServer });
     }
     if (languageChanged) {
       this.discovered = null; // new names for the Discovery tab
@@ -260,24 +272,27 @@ export class RcloneHub {
     for (const id of list.runningIds ?? []) {
       if (
         client.ownIds.has(id) ||
-        (!restarted && (this.jobs.has(id) || this.ignored.has(id))) ||
+        this.jobs.has(jobKey(list.executeId, id)) ||
+        (!restarted && this.ignored.has(id)) ||
         ignored.includes(id)
       ) {
         continue;
       }
       const status = await client.jobStatus(id);
-      if (status && !status.finished) {
+      // One of our calls abandoned after a timeout runs in the group "gladys".
+      if (status && !status.finished && status.group !== OWN_GROUP) {
         started.push({ id, startTime: status.startTime });
       } else {
         ignored.push(id);
       }
     }
 
-    // The jobs followed that ended.
+    // The jobs followed that ended. A job of a previous run of rclone (it
+    // restarted) is lost; one started since then is of this run.
     const running = list.runningIds ? new Set(list.runningIds) : null;
     const ended = [];
     for (const job of [...this.jobs.values()]) {
-      if (restarted) {
+      if (job.executeId !== list.executeId) {
         ended.push({ job, lost: 'restarted' });
         continue;
       }
@@ -296,7 +311,8 @@ export class RcloneHub {
       ended.push({ job, status, stats: jobStats });
     }
 
-    // The space of the remotes, when due.
+    // The space of the remotes, when due. It never fails the read: the end
+    // of the jobs above must be announced whatever a storage does.
     let remotes = null;
     const now = this.now();
     if (
@@ -306,22 +322,43 @@ export class RcloneHub {
       now - this.remotesAt >= this.timings.aboutEveryMs
     ) {
       this.aboutDue = false;
-      remotes = [];
-      for (const name of await client.remotes()) {
-        try {
-          const about = await client.about(name);
-          remotes.push({ name, space: about.supported ? about : null, failed: false });
-        } catch (err) {
-          // One remote unreachable (a cloud down, a token expired): the others still count.
-          if (!(err instanceof RcloneError) || err.kind !== ERROR_KINDS.RCLONE) {
-            throw err;
-          }
-          logger.debug(`Space of ${name} unreadable: ${err.detail}`);
-          remotes.push({ name, space: null, failed: true, detail: err.detail });
-        }
-      }
+      remotes = await this.readRemotes(client);
     }
     return { list, restarted, version, stats, started, ignored, ended, remotes, now };
+  }
+
+  /**
+   * The space of every remote, asked to the storages at once. A remote that
+   * fails (a cloud down or slow, a token expired) fails alone; null when the
+   * list of remotes is unreadable (read again next time).
+   */
+  async readRemotes(client) {
+    let names;
+    try {
+      names = await client.remotes();
+    } catch (err) {
+      if (!(err instanceof RcloneError)) {
+        throw err;
+      }
+      logger.debug(`Remotes unreadable: ${err.message}`);
+      this.aboutDue = true;
+      return null;
+    }
+    return Promise.all(
+      names.map(async (name) => {
+        try {
+          const about = await client.about(name);
+          return { name, space: about.supported ? about : null, failed: false };
+        } catch (err) {
+          if (!(err instanceof RcloneError)) {
+            throw err;
+          }
+          const detail = err.detail ?? err.message;
+          logger.debug(`Space of ${name} unreadable: ${detail}`);
+          return { name, space: null, failed: true, detail };
+        }
+      }),
+    );
   }
 
   async applySuccess({ list, restarted, version, stats, started, ignored, ended, remotes, now }) {
@@ -352,14 +389,17 @@ export class RcloneHub {
       this.ignored.add(id);
     }
     for (const { job, ...end } of ended) {
-      this.jobs.delete(job.id);
+      this.jobs.delete(jobKey(job.executeId, job.id));
       await this.announce(job, end);
     }
     for (const { id, startTime } of started) {
-      if (!this.jobs.has(id)) {
-        logger.info(`rclone job ${id} started elsewhere, followed`);
-        this.jobs.set(id, {
+      const key = jobKey(list.executeId, id);
+      // A start of Gladys whose answer came after this read is recorded already.
+      if (!this.jobs.has(key)) {
+        logger.debug(`rclone job ${id} started elsewhere, followed`);
+        this.jobs.set(key, {
           id,
+          executeId: list.executeId,
           slot: null,
           name: `${pick(NAME_TEXT.job, this.config.language)} ${id}`,
           mode: null,
@@ -405,6 +445,11 @@ export class RcloneHub {
   /** Whether what the widget shows changed since it was last asked to refresh. */
   widgetChanged() {
     const key = JSON.stringify([
+      // The buttons follow the transfers of the configuration: a copy turned
+      // into a sync must ask for a confirmation at once.
+      this.config.transfers,
+      this.config.allowSync,
+      this.config.language,
       this.error?.kind ?? null,
       this.jobs.size,
       this.stats?.transferring ?? 0,
@@ -428,6 +473,11 @@ export class RcloneHub {
       return;
     }
     const success = !lost && status.success;
+    if (lost && job.slot === null) {
+      // A job of another client lost to a restart: maybe a listing, or nothing at all.
+      logger.debug(`rclone job ${job.id} lost (${lost}): not announced`);
+      return;
+    }
     if (!lost && job.slot === null && !didWork(stats)) {
       logger.debug(`rclone job ${job.id} ended without transferring anything: not announced`);
       return;
@@ -649,19 +699,25 @@ export class RcloneHub {
 
   // --- Commands (scene action, widget, report) ------------------------------------------
 
-  transferName(transfer) {
-    return transfer.name ?? `${pick(NAME_TEXT.transfer, this.config.language)} ${transfer.slot}`;
+  /** The name of a transfer: its own, or "Transfer 2" in `language`. */
+  transferName(transfer, language = this.config.language) {
+    return transfer.name ?? `${pick(NAME_TEXT.transfer, language)} ${transfer.slot}`;
   }
 
-  /** The transfers of the configuration that have a source and a destination. */
-  configuredTransfers() {
-    return this.config.transfers.filter((transfer) => transfer.configured);
+  /**
+   * The transfers a button can start: a source and a destination, and a sync
+   * only when allowed.
+   */
+  startableTransfers() {
+    return this.config.transfers.filter(
+      (transfer) => transfer.configured && (transfer.mode !== 'sync' || this.config.allowSync),
+    );
   }
 
   /**
    * Start transfer 1, 2 or 3 of the configuration in the background; its end
    * fires "A job succeeds" or "A job fails".
-   * @returns {Promise<{ id: number, name: string }>}
+   * @returns {Promise<{ id: number, name: string, transfer: object }>}
    */
   async startTransfer(slot) {
     const transfer = this.config.transfers.find((item) => item.slot === String(slot));
@@ -677,12 +733,18 @@ export class RcloneHub {
     if (!this.client) {
       throw new ActionFailure(this.connectionStatus().message);
     }
-    if ([...this.jobs.values()].some((job) => job.slot === transfer.slot)) {
+    // Checked and reserved before the first await: two starts at once (a
+    // scene and a tap) never run the same transfer twice.
+    if (
+      this.starting.has(transfer.slot) ||
+      [...this.jobs.values()].some((job) => job.slot === transfer.slot)
+    ) {
       throw new ActionFailure(ACTION_TEXT.alreadyRunning);
     }
-    let id;
+    this.starting.add(transfer.slot);
+    let job;
     try {
-      id = await this.client.start(transfer.mode, transfer.source, transfer.destination);
+      job = await this.client.start(transfer.mode, transfer.source, transfer.destination);
     } catch (err) {
       if (err instanceof RcloneError) {
         throw new ActionFailure(
@@ -690,10 +752,13 @@ export class RcloneHub {
         );
       }
       throw err;
+    } finally {
+      this.starting.delete(transfer.slot);
     }
     const name = this.transferName(transfer);
-    this.jobs.set(id, {
-      id,
+    this.jobs.set(jobKey(job.executeId, job.id), {
+      id: job.id,
+      executeId: job.executeId,
       slot: transfer.slot,
       name,
       mode: transfer.mode,
@@ -701,14 +766,14 @@ export class RcloneHub {
       destination: transfer.destination,
       startedAt: this.now(),
     });
-    logger.info(`${name}: ${transfer.mode} started from Gladys (job ${id})`);
+    logger.info(`${name}: ${transfer.mode} started from Gladys (job ${job.id})`);
     // Read again in the background, every 10 seconds while it runs.
     this.schedulePoll();
     (this.polling ?? Promise.resolve())
       .catch(() => {})
       .then(() => this.pollNow())
       .catch((err) => logger.debug(`Read after start failed: ${err.message}`));
-    return { id, name };
+    return { id: job.id, name, transfer };
   }
 
   /** "Test the connection": read rclone and its remotes now, one line. */

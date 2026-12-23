@@ -116,7 +116,8 @@ avec seulement les valeurs que donne son stockage :
 
 Le widget **Rclone** affiche les **Tâches en cours** et la **Vitesse**, la
 **Dernière tâche** (en vert ou en rouge), l'espace libre de chaque distant (en
-orange sous 10 %), un bouton par transfert (une synchro demande confirmation)
+orange sous 10 %), un bouton par transfert (une synchro seulement si elle est autorisée, et elle
+demande confirmation)
 et **Actualiser**. Ses réglages masquent les distants ou les boutons de
 transfert.
 

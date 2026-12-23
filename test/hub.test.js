@@ -311,7 +311,7 @@ test('the widget: valid content, the last job, the remotes, a button per transfe
     const ack = await world.fake.widgetGet(WIDGET_KEY, { settings: {}, language });
     assert.equal(ack.success, true, ack.error);
     const content = ack.data.content;
-    assert.deepEqual(validateWidgetContent(content).errors ?? [], []);
+    assert.deepEqual(validateWidgetContent(content), []);
     assert.ok(content.components.length <= 8);
   }
   const ack = await world.fake.widgetGet(WIDGET_KEY, { settings: {}, language: 'en' });
@@ -335,6 +335,15 @@ test('the widget: valid content, the last job, the remotes, a button per transfe
     ],
   );
 
+  // Sync not allowed: no button for it.
+  await world.fake.configUpdated(baseConfig());
+  const copyOnly = await world.fake.widgetGet(WIDGET_KEY, { settings: {} });
+  assert.deepEqual(
+    copyOnly.data.content.components.filter((c) => c.type === 'button').map((c) => c.label),
+    ['Photos', 'Refresh'],
+  );
+  await world.fake.configUpdated(baseConfig({ allow_sync: true }));
+
   const hidden = await world.fake.widgetGet(WIDGET_KEY, {
     settings: { show_remotes: false, show_buttons: false },
   });
@@ -344,7 +353,8 @@ test('the widget: valid content, the last job, the remotes, a button per transfe
 
   const started = await world.fake.widgetAction(WIDGET_KEY, 'start_2');
   assert.equal(started.success, true, JSON.stringify(started.error));
-  assert.equal(started.data.message.fr, 'Lancé : Transfer 2');
+  assert.equal(started.data.message.fr, 'Lancé : Transfert 2');
+  assert.equal(started.data.message.en, 'Started: Transfer 2');
   assert.ok(world.rclone.requests.some((request) => request.method === 'sync/sync'));
   const again = await world.fake.widgetAction(WIDGET_KEY, 'start_2');
   assert.equal(again.success, false);
@@ -356,7 +366,95 @@ test('the widget: valid content, the last job, the remotes, a button per transfe
   assert.equal(refusedRefresh.success, false);
   assert.equal(refusedRefresh.error.fr, 'rclone ne répond pas');
   const down = await world.fake.widgetGet(WIDGET_KEY, { settings: {} });
-  assert.deepEqual(validateWidgetContent(down.data.content).errors ?? [], []);
+  assert.deepEqual(validateWidgetContent(down.data.content), []);
+});
+
+test('two starts of one transfer at once: one job, the other refused', async (t) => {
+  const world = await createWorld({ config: baseConfig({ allow_sync: true }) });
+  t.after(() => world.app.stop());
+  const [a, b] = await Promise.all([
+    world.fake.sceneAction('start_transfer', { transfer: '2' }),
+    world.fake.widgetAction(WIDGET_KEY, 'start_2'),
+  ]);
+  assert.deepEqual([a.success, b.success].sort(), [false, true]);
+  assert.equal(world.rclone.requests.filter((r) => r.method === 'sync/sync').length, 1);
+});
+
+test('a transfer started right after rclone restarted is of the new run', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  world.rclone.restart();
+  const id = await start(world, '1');
+  await world.hub.pollNow();
+  assert.deepEqual(world.fake.sceneEvents, []);
+  assert.equal(world.hub.jobs.size, 1);
+  world.rclone.finish(id, { stats: { transfers: 1 } });
+  await world.hub.pollNow();
+  assert.deepEqual(
+    world.fake.sceneEvents.map((event) => [event.key, event.data.transfer]),
+    [[TRIGGERS.SUCCEEDED, '1']],
+  );
+});
+
+test('a job of another client lost to a restart is not announced', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  world.rclone.startForeign();
+  await world.hub.pollNow();
+  assert.equal(world.hub.jobs.size, 1);
+  world.rclone.restart();
+  await world.hub.pollNow();
+  assert.deepEqual(world.fake.sceneEvents, []);
+  assert.equal(world.hub.jobs.size, 0);
+});
+
+test('other credentials for the same rclone keep the transfer running', async (t) => {
+  const world = await createWorld({ config: baseConfig({ allow_sync: true }) });
+  t.after(() => world.app.stop());
+  const id = await start(world, '2');
+  world.rclone.password = 'renewed';
+  await world.fake.configUpdated(baseConfig({ allow_sync: true, password: 'renewed' }));
+  const again = await world.fake.sceneAction('start_transfer', { transfer: '2' });
+  assert.equal(again.success, false, 'still running');
+  world.rclone.finish(id, { stats: { transfers: 1 } });
+  await world.hub.pollNow();
+  assert.equal(events(world, TRIGGERS.SUCCEEDED)[0].data.transfer, '2');
+});
+
+test('a change of the transfers refreshes the widget', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  const before = world.fake.widgetRefreshes.length;
+  await world.fake.configUpdated(baseConfig({ transfer_1_mode: 'sync', allow_sync: true }));
+  assert.ok(world.fake.widgetRefreshes.length > before);
+});
+
+test('a cloud that does not answer: its remote fails alone, the job ends are announced', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  await createDevices(world);
+  const id = await start(world, '1');
+  world.rclone.remotes.get('beta').hang = true;
+  world.rclone.finish(id, { stats: { transfers: 1 } });
+  await world.hub.pollNow();
+  assert.equal(events(world, TRIGGERS.SUCCEEDED).length, 1);
+  assert.equal(world.fake.connectionStatus.connected, true);
+  assert.equal(world.hub.remotes.get('beta').failed, true);
+  assert.equal(world.hub.remotes.get('alpha').failed, false);
+  // Its "about", still running in rclone, is ours: not followed.
+  await world.hub.pollNow();
+  assert.equal(world.hub.jobs.size, 0);
+  // A remote whose storage gives nothing has no row.
+  world.rclone.remotes.get('beta').hang = false;
+  world.rclone.remotes.get('alpha').about = {};
+  await world.hub.pollNow({ about: true });
+  const ack = await world.fake.widgetGet(WIDGET_KEY, { settings: {} });
+  assert.deepEqual(validateWidgetContent(ack.data.content), []);
+  const rows = ack.data.content.components.find((c) => c.type === 'status').items;
+  assert.deepEqual(
+    rows.map((row) => row.label),
+    ['Photos', 'beta'],
+  );
 });
 
 async function captureLogs(t, level, fn) {

@@ -276,6 +276,14 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   lancées par Gladys ou vues **encore en cours** au moment où il demande leur `job/status` (un appel
   bref d'un autre client est déjà fini : ignoré). Une tâche venue d'ailleurs qui finit sans rien
   transférer, vérifier ni supprimer n'est pas annoncée.
+- Les appels de l'intégration portent `_group: "gladys"` (vérifié sur 1.76 : `job/status` rend alors
+  `group: "gladys"`) : un `operations/about` abandonné après un délai dépassé tourne encore dans rclone
+  et serait sinon pris pour une tâche d'un autre client.
+- Une tâche suivie est connue par son `executeId` (rendu par `sync/*`) et son id : après un
+  redémarrage de rclone, seules les tâches d'un ancien `executeId` sont perdues, pas celle lancée juste
+  après. Le créneau d'un transfert est réservé avant le premier `await` (deux lancements simultanés).
+- L'espace des distants est lu en parallèle, 20 s au plus chacun, et ne fait jamais échouer la lecture :
+  la fin des tâches lue juste avant doit être annoncée.
 - **Une tâche finie est oubliée au bout de 60 s** (`--rc-job-expire-duration`) : pendant qu'une tâche
   est suivie, lecture toutes les 10 s. `job/list` donne `runningIds`/`finishedIds` sur un rclone
   récent ; sans eux, seules les tâches de Gladys sont suivies (statut demandé à chaque cycle).

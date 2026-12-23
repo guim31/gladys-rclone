@@ -16,7 +16,7 @@ the space left on your remotes, and copies or syncs started from a scene.
   or sync) defined in the configuration, in the background. A sync, which
   deletes at the destination, only starts once allowed in the configuration.
 - **Dashboard widget**: jobs running, speed, last job, free space of each
-  remote, a button per transfer (a sync asks for a confirmation).
+  remote, a button per transfer (a sync only when allowed, with a confirmation).
 - Texts in English, French, German and Spanish.
 
 Tested against a real rclone 1.76 (Docker image `rclone/rclone`, `rclone rcd`
