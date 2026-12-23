@@ -160,6 +160,12 @@ export const ACTION_TEXT = {
     de: 'Synchronisieren ist in der Konfiguration deaktiviert: Es löscht Dateien am Ziel. Aktiviere zuerst „Synchronisieren erlauben“.',
     es: 'La sincronización está desactivada en la configuración: elimina archivos en el destino. Active primero «Permitir sincronizar».',
   },
+  changed: {
+    en: 'This transfer changed in the configuration: refresh the dashboard.',
+    fr: 'Ce transfert a changé dans la configuration : actualisez le tableau de bord.',
+    de: 'Diese Übertragung wurde in der Konfiguration geändert: Aktualisiere das Dashboard.',
+    es: 'Esta transferencia cambió en la configuración: actualice el panel.',
+  },
   alreadyRunning: {
     en: 'This transfer is already running.',
     fr: 'Ce transfert est déjà en cours.',

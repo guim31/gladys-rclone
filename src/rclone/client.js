@@ -234,7 +234,9 @@ export class RcloneClient {
       if (TLS_CODES.has(err.code)) {
         throw new RcloneError(ERROR_KINDS.TLS, `Certificate refused (${err.code})`);
       }
-      throw new RcloneError(ERROR_KINDS.UNREACHABLE, `No answer (${err.code ?? err.message})`);
+      throw new RcloneError(ERROR_KINDS.UNREACHABLE, `No answer (${err.code ?? err.message})`, {
+        code: err.code,
+      });
     }
     const jobId = Number(response.headers?.['x-rclone-jobid']);
     if (own && Number.isInteger(jobId) && jobId > 0) {

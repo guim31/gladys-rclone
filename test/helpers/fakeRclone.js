@@ -66,6 +66,7 @@ export class FakeRclone {
     this.global = { ...zeroStats(), bytes: 123_456_789, errors: 2, transfers: 12 };
     this.transferring = [];
     this.down = false;
+    this.startWithoutRun = false;
     /** @type {Set<string>} methods whose job keeps running after the call */
     this.slow = new Set();
     /** @type {{ method: string, params: object }[]} */
@@ -230,7 +231,12 @@ export class FakeRclone {
       }
       default:
         // sync/copy, sync/sync: synchronous calls are not used by the integration.
-        return json(200, { executeId: this.executeId, jobid: id }, id);
+        // rclone before 1.72 answers the job id alone.
+        return json(
+          200,
+          this.startWithoutRun ? { jobid: id } : { executeId: this.executeId, jobid: id },
+          id,
+        );
     }
   }
 }

@@ -282,6 +282,11 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Une tâche suivie est connue par son `executeId` (rendu par `sync/*`) et son id : après un
   redémarrage de rclone, seules les tâches d'un ancien `executeId` sont perdues, pas celle lancée juste
   après. Le créneau d'un transfert est réservé avant le premier `await` (deux lancements simultanés).
+- `executeId` : dans `job/list` depuis ~1.68, dans la réponse de `sync/*` seulement depuis 1.72 (lu
+  dans le source de rclone par le relecteur) : sans lui, la tâche prend le run lu en dernier, et une
+  tâche n'est perdue que si les deux runs sont connus et différents.
+- Les clés des boutons du widget portent le mode (`copy_1`, `sync_2`) : un tableau de bord resté sur
+  un bouton de copie ne lance jamais la synchro que le transfert est devenu (refus en rouge).
 - L'espace des distants est lu en parallèle, 20 s au plus chacun, et ne fait jamais échouer la lecture :
   la fin des tâches lue juste avant doit être annoncée.
 - **Une tâche finie est oubliée au bout de 60 s** (`--rc-job-expire-duration`) : pendant qu'une tâche

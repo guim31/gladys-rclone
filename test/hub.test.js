@@ -329,8 +329,8 @@ test('the widget: valid content, the last job, the remotes, a button per transfe
   assert.deepEqual(
     buttons.map((button) => [button.label, button.action]),
     [
-      ['Photos', { key: 'start_1', confirm: false }],
-      ['Transfer 2', { key: 'start_2', confirm: true }],
+      ['Photos', { key: 'copy_1', confirm: false }],
+      ['Transfer 2', { key: 'sync_2', confirm: true }],
       ['Refresh', { key: 'refresh' }],
     ],
   );
@@ -351,12 +351,12 @@ test('the widget: valid content, the last job, the remotes, a button per transfe
   assert.equal(rest.find((c) => c.type === 'status').items.length, 1);
   assert.equal(rest.filter((c) => c.type === 'button').length, 1);
 
-  const started = await world.fake.widgetAction(WIDGET_KEY, 'start_2');
+  const started = await world.fake.widgetAction(WIDGET_KEY, 'sync_2');
   assert.equal(started.success, true, JSON.stringify(started.error));
   assert.equal(started.data.message.fr, 'Lancé : Transfert 2');
   assert.equal(started.data.message.en, 'Started: Transfer 2');
   assert.ok(world.rclone.requests.some((request) => request.method === 'sync/sync'));
-  const again = await world.fake.widgetAction(WIDGET_KEY, 'start_2');
+  const again = await world.fake.widgetAction(WIDGET_KEY, 'sync_2');
   assert.equal(again.success, false);
 
   const refreshed = await world.fake.widgetAction(WIDGET_KEY, 'refresh');
@@ -374,7 +374,7 @@ test('two starts of one transfer at once: one job, the other refused', async (t)
   t.after(() => world.app.stop());
   const [a, b] = await Promise.all([
     world.fake.sceneAction('start_transfer', { transfer: '2' }),
-    world.fake.widgetAction(WIDGET_KEY, 'start_2'),
+    world.fake.widgetAction(WIDGET_KEY, 'sync_2'),
   ]);
   assert.deepEqual([a.success, b.success].sort(), [false, true]);
   assert.equal(world.rclone.requests.filter((r) => r.method === 'sync/sync').length, 1);
@@ -455,6 +455,80 @@ test('a cloud that does not answer: its remote fails alone, the job ends are ann
     rows.map((row) => row.label),
     ['Photos', 'beta'],
   );
+});
+
+test('an rclone that gives no executeId with the job: the transfer is no failure', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  world.rclone.startWithoutRun = true;
+  const id = await start(world, '1');
+  await world.hub.pollNow();
+  assert.deepEqual(world.fake.sceneEvents, []);
+  const again = await world.fake.sceneAction('start_transfer', { transfer: '1' });
+  assert.equal(again.success, false, 'still followed on its slot');
+  world.rclone.finish(id, { stats: { transfers: 1 } });
+  await world.hub.pollNow();
+  assert.deepEqual(
+    world.fake.sceneEvents.map((event) => [event.key, event.data.transfer]),
+    [[TRIGGERS.SUCCEEDED, '1']],
+  );
+});
+
+test('a dashboard still showing a copy button never starts the sync it became', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  await world.fake.configUpdated(baseConfig({ transfer_1_mode: 'sync', allow_sync: true }));
+  const stale = await world.fake.widgetAction(WIDGET_KEY, 'copy_1');
+  assert.equal(stale.success, false);
+  assert.match(stale.error.fr, /actualisez le tableau de bord/);
+  assert.ok(!world.rclone.requests.some((request) => request.method.startsWith('sync/')));
+});
+
+test('a new address for the same rclone keeps the transfer; another rclone drops it silently', async (t) => {
+  const world = await createWorld({ config: baseConfig({ allow_sync: true }) });
+  t.after(() => world.app.stop());
+  const id = await start(world, '2');
+  await world.fake.configUpdated(
+    baseConfig({ allow_sync: true, url: 'http://rclone.example.org:5572' }),
+  );
+  const again = await world.fake.sceneAction('start_transfer', { transfer: '2' });
+  assert.equal(again.success, false, 'still running');
+  world.rclone.finish(id, { stats: { transfers: 1 } });
+  await world.hub.pollNow();
+  assert.equal(events(world, TRIGGERS.SUCCEEDED)[0].data.transfer, '2');
+
+  await start(world, '1');
+  world.rclone.restart(); // the new address reaches another run of rclone
+  await world.fake.configUpdated(baseConfig({ allow_sync: true, url: 'http://192.0.2.11:5572' }));
+  assert.equal(events(world, TRIGGERS.FAILED).length, 0);
+  assert.equal(world.hub.jobs.size, 0);
+});
+
+test('the widget names the last job in the language of the dashboard', async (t) => {
+  const world = await createWorld({ config: baseConfig({ language: 'fr', allow_sync: true }) });
+  t.after(() => world.app.stop());
+  const id = await start(world, '2');
+  world.rclone.finish(id, { stats: { transfers: 1 } });
+  await world.hub.pollNow();
+  const ack = await world.fake.widgetGet(WIDGET_KEY, { settings: {}, language: 'en' });
+  const rows = ack.data.content.components.find((c) => c.type === 'status').items;
+  assert.equal(rows[0].label, 'Transfer 2');
+});
+
+test('rclone gone during the read: every remote refused means rclone down', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  const request = world.rclone.request;
+  world.rclone.request = null;
+  // job/list and core/stats answer, then the door closes.
+  world.hub.client.request = async (url, options) => {
+    if (url.endsWith('/operations/about')) {
+      throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+    }
+    return request(url, options);
+  };
+  await world.hub.pollNow({ about: true });
+  assert.equal(world.fake.connectionStatus.connected, false);
 });
 
 async function captureLogs(t, level, fn) {

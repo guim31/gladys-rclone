@@ -25,10 +25,12 @@ import {
   pick,
 } from './texts.js';
 
-// Action keys of the buttons: permanent once published.
+// Action keys of the buttons: permanent once published. The mode is in the
+// key: a dashboard still showing a copy button never starts the sync the
+// transfer became since (without the confirmation a sync button asks).
 export const ACTIONS = Object.freeze({
   REFRESH: 'refresh',
-  START: (slot) => `start_${slot}`,
+  START: (transfer) => `${transfer.mode}_${transfer.slot}`,
 });
 
 export const MAX_REMOTE_ROWS = 9;
@@ -85,7 +87,7 @@ function lastJobRow(hub, language) {
     };
   }
   return {
-    label: fit(last.name, 40),
+    label: fit(hub.lastJobName(language), 40),
     value: fit(
       `${pick(JOB_TEXT[last.success ? 'succeeded' : 'failed'], language)} · ${formatTime(last.at, language)}`,
       40,
@@ -175,7 +177,7 @@ async function get(hub, { settings = {}, language = 'en' }) {
         icon: sync ? 'repeat' : 'copy',
         style: 'secondary',
         // A sync deletes at the destination: the dashboard asks first.
-        action: { key: ACTIONS.START(transfer.slot), confirm: sync },
+        action: { key: ACTIONS.START(transfer), confirm: sync },
       });
     }
   }
@@ -199,11 +201,11 @@ async function action(hub, { actionKey }) {
     }
     return { message: TEXT.refreshed };
   }
-  const slot = /^start_([1-3])$/.exec(actionKey)?.[1];
+  const [, mode, slot] = /^(copy|sync)_([1-3])$/.exec(actionKey) ?? [];
   if (!slot) {
     throw new Error(`Unknown action ${actionKey}`);
   }
-  const { transfer } = await hub.startTransfer(slot);
+  const { transfer } = await hub.startTransfer(slot, { mode });
   return {
     message: Object.fromEntries(
       Object.entries(STARTED_TEXT).map(([language, text]) => [
