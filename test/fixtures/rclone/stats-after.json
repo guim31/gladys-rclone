@@ -1,0 +1,31 @@
+{
+  "status": 200,
+  "headers": {
+    "x-rclone-jobid": "34"
+  },
+  "body": {
+    "bytes": 3000000,
+    "checks": 3,
+    "deletedDirs": 0,
+    "deletes": 0,
+    "elapsedTime": 16.641542701,
+    "errors": 1,
+    "eta": 0,
+    "fatalError": false,
+    "lastError": "directory not found",
+    "listed": 8,
+    "renames": 0,
+    "retryError": true,
+    "serverSideCopies": 0,
+    "serverSideCopyBytes": 0,
+    "serverSideMoveBytes": 0,
+    "serverSideMoves": 0,
+    "speed": 214284.23514143782,
+    "totalBytes": 3000000,
+    "totalChecks": 3,
+    "totalTransfers": 1,
+    "transferTime": 14.645594995,
+    "transfers": 1,
+    "updatedDirs": 0
+  }
+}

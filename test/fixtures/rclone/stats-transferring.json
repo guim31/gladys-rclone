@@ -1,0 +1,44 @@
+{
+  "status": 200,
+  "headers": {
+    "x-rclone-jobid": "11"
+  },
+  "body": {
+    "bytes": 1044480,
+    "checks": 3,
+    "deletedDirs": 0,
+    "deletes": 0,
+    "elapsedTime": 3.05912375,
+    "errors": 0,
+    "eta": 5,
+    "fatalError": false,
+    "listed": 8,
+    "renames": 0,
+    "retryError": false,
+    "serverSideCopies": 0,
+    "serverSideCopyBytes": 0,
+    "serverSideMoveBytes": 0,
+    "serverSideMoves": 0,
+    "speed": 348155.1034012654,
+    "totalBytes": 3000000,
+    "totalChecks": 3,
+    "totalTransfers": 1,
+    "transferTime": 3.00893938,
+    "transferring": [
+      {
+        "bytes": 1044480,
+        "dstFs": "/files/beta/mirror",
+        "eta": 5,
+        "group": "job/8",
+        "name": "big.bin",
+        "percentage": 34,
+        "size": 3000000,
+        "speed": 347873.18389393494,
+        "speedAvg": 348152.6439440359,
+        "srcFs": "/files/alpha"
+      }
+    ],
+    "transfers": 0,
+    "updatedDirs": 0
+  }
+}

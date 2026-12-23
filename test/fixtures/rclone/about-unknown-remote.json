@@ -1,0 +1,14 @@
+{
+  "status": 500,
+  "headers": {
+    "x-rclone-jobid": "6"
+  },
+  "body": {
+    "error": "didn't find section in config file (\"nope\")",
+    "input": {
+      "fs": "nope:"
+    },
+    "path": "operations/about",
+    "status": 500
+  }
+}

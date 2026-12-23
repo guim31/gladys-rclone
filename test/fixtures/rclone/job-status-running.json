@@ -1,0 +1,18 @@
+{
+  "status": 200,
+  "headers": {
+    "x-rclone-jobid": "10"
+  },
+  "body": {
+    "duration": 0,
+    "endTime": "0001-01-01T00:00:00Z",
+    "error": "",
+    "executeId": "8cb5b07a-d2f9-4c77-887d-8cf0c5081053",
+    "finished": false,
+    "group": "job/8",
+    "id": 8,
+    "output": null,
+    "startTime": "2026-12-23T14:53:19.435810805Z",
+    "success": false
+  }
+}

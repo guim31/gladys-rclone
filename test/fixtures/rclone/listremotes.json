@@ -1,0 +1,9 @@
+{
+  "status": 200,
+  "headers": {
+    "x-rclone-jobid": "3"
+  },
+  "body": {
+    "remotes": ["alpha", "beta", "nos3"]
+  }
+}
