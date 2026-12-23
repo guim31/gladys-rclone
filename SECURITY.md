@@ -30,6 +30,14 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing under `/data`. The username and the password of
+the rclone remote control are kept by Gladys in the configuration of the
+integration, sent only to the address configured (Basic authentication,
+redirects not followed) and never written to the logs. The integration only
+talks to that address, on your network; the remote control can start copies
+and syncs with every remote of rclone, so a sync (which deletes at the
+destination) is refused until "Allow sync" is enabled.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+rclone and the storages it talks to.

@@ -1,0 +1,14 @@
+{
+  "status": 500,
+  "headers": {
+    "x-rclone-jobid": "32"
+  },
+  "body": {
+    "error": "job not found",
+    "input": {
+      "jobid": 99999
+    },
+    "path": "job/status",
+    "status": 500
+  }
+}

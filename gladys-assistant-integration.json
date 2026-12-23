@@ -1,177 +1,973 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Rclone",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Your rclone transfers in Gladys: jobs, speed, space of the remotes, copies started from a scene.",
+    "fr": "Vos transferts rclone dans Gladys : tâches, vitesse, espace des distants, copies lancées en scène.",
+    "de": "Deine rclone-Übertragungen in Gladys: Aufträge, Tempo, Speicher, Kopien aus einer Szene.",
+    "es": "Sus transferencias de rclone en Gladys: tareas, velocidad, espacio y copias desde una escena."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-rclone:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-rclone/main/cover.png",
+  "categories": ["services", "network"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your rclone remote control",
+        "fr": "Votre contrôle à distance rclone",
+        "de": "Deine rclone-Fernsteuerung",
+        "es": "Su control remoto de rclone"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "rclone started with its remote control: rclone rcd --rc-addr=:5572 --rc-user=… --rc-pass=… (or any rclone command with --rc). Enter its address and its credentials, then add the devices from the Discover tab.",
+        "fr": "rclone lancé avec son contrôle à distance : rclone rcd --rc-addr=:5572 --rc-user=… --rc-pass=… (ou toute commande rclone avec --rc). Saisissez son adresse et ses identifiants, puis ajoutez les appareils depuis l'onglet Découverte.",
+        "de": "rclone mit seiner Fernsteuerung gestartet: rclone rcd --rc-addr=:5572 --rc-user=… --rc-pass=… (oder ein rclone-Befehl mit --rc). Gib Adresse und Zugangsdaten ein und lege dann die Geräte im Tab „Entdecken“ an.",
+        "es": "rclone iniciado con su control remoto: rclone rcd --rc-addr=:5572 --rc-user=… --rc-pass=… (o cualquier comando de rclone con --rc). Introduzca su dirección y sus credenciales, y añada los dispositivos desde la pestaña Descubrir."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-rclone/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Einrichtungsanleitung",
+            "es": "Guía de instalación"
+          }
+        },
+        {
+          "url": "https://rclone.org/rc/",
+          "label": {
+            "en": "rclone remote control documentation",
+            "fr": "Documentation du contrôle à distance de rclone",
+            "de": "Dokumentation der rclone-Fernsteuerung",
+            "es": "Documentación del control remoto de rclone"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "url",
+      "type": "string",
+      "label": {
+        "en": "rclone address",
+        "fr": "Adresse de rclone",
+        "de": "rclone-Adresse",
+        "es": "Dirección de rclone"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "The address of the remote control (--rc-addr), port 5572 by default.",
+        "fr": "L'adresse du contrôle à distance (--rc-addr), port 5572 par défaut.",
+        "de": "Die Adresse der Fernsteuerung (--rc-addr), standardmäßig Port 5572.",
+        "es": "La dirección del control remoto (--rc-addr), puerto 5572 por defecto."
+      },
+      "placeholder": {
+        "en": "e.g. http://192.168.1.2:5572",
+        "fr": "ex. http://192.168.1.2:5572",
+        "de": "z. B. http://192.168.1.2:5572",
+        "es": "p. ej. http://192.168.1.2:5572"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "Username",
+        "fr": "Nom d'utilisateur",
+        "de": "Benutzername",
+        "es": "Usuario"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "The --rc-user of rclone. Empty with --rc-no-auth.",
+        "fr": "Le --rc-user de rclone. Vide avec --rc-no-auth.",
+        "de": "Der --rc-user von rclone. Leer mit --rc-no-auth.",
+        "es": "El --rc-user de rclone. Vacío con --rc-no-auth."
+      },
+      "required": false
     },
     {
-      "key": "unit",
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
+      },
+      "description": {
+        "en": "The --rc-pass of rclone. Empty with --rc-no-auth.",
+        "fr": "Le --rc-pass de rclone. Vide avec --rc-no-auth.",
+        "de": "Das --rc-pass von rclone. Leer mit --rc-no-auth.",
+        "es": "La --rc-pass de rclone. Vacía con --rc-no-auth."
+      },
+      "required": false
+    },
+    {
+      "key": "options",
+      "type": "section",
+      "label": {
+        "en": "Options",
+        "fr": "Options",
+        "de": "Optionen",
+        "es": "Opciones"
+      }
+    },
+    {
+      "key": "poll_interval",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often rclone is read. Every 10 seconds while a job runs. rclone forgets a finished job after a minute: a job started elsewhere and shorter than the interval may be missed.",
+        "fr": "À quelle fréquence rclone est lu. Toutes les 10 secondes pendant une tâche. rclone oublie une tâche finie au bout d'une minute : une tâche lancée ailleurs et plus courte que l'intervalle peut échapper.",
+        "de": "Wie oft rclone gelesen wird. Alle 10 Sekunden, während ein Auftrag läuft. rclone vergisst einen beendeten Auftrag nach einer Minute: Ein anderswo gestarteter, kürzerer Auftrag kann entgehen.",
+        "es": "Con qué frecuencia se lee rclone. Cada 10 segundos durante una tarea. rclone olvida una tarea terminada al cabo de un minuto: una tarea iniciada en otro sitio y más corta que el intervalo puede pasar desapercibida."
+      },
       "required": false,
-      "default": "celsius",
+      "default": "60",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the names",
+        "fr": "Langue des noms",
+        "de": "Sprache der Namen",
+        "es": "Idioma de los nombres"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Language of the feature names (set when a device is added), of the last job and of the scene results.",
+        "fr": "Langue des noms des fonctionnalités (fixés à l'ajout d'un appareil), de la dernière tâche et des résultats de scène.",
+        "de": "Sprache der Funktionsnamen (beim Anlegen eines Geräts festgelegt), des letzten Auftrags und der Szenen-Ergebnisse.",
+        "es": "Idioma de los nombres de las funciones (fijados al añadir un dispositivo), de la última tarea y de los resultados de escena."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
+    },
+    {
+      "key": "transfers",
+      "type": "section",
+      "label": {
+        "en": "Transfers",
+        "fr": "Transferts",
+        "de": "Übertragungen",
+        "es": "Transferencias"
+      },
+      "description": {
+        "en": "Up to three copies or syncs that a scene (action \"Start a transfer\") or the widget can start. Source and destination as rclone takes them: remote:path, or a path on the rclone machine.",
+        "fr": "Jusqu'à trois copies ou synchros qu'une scène (action « Lancer un transfert ») ou le widget peut lancer. Source et destination comme rclone les prend : distant:chemin, ou un chemin sur la machine de rclone.",
+        "de": "Bis zu drei Kopien oder Synchronisierungen, die eine Szene (Aktion „Übertragung starten“) oder das Widget starten kann. Quelle und Ziel wie rclone sie nimmt: remote:Pfad oder ein Pfad auf dem rclone-Rechner.",
+        "es": "Hasta tres copias o sincronizaciones que una escena (acción «Iniciar una transferencia») o el widget pueden iniciar. Origen y destino como los toma rclone: remoto:ruta, o una ruta en la máquina de rclone."
+      }
+    },
+    {
+      "key": "allow_sync",
+      "type": "boolean",
+      "label": {
+        "en": "Allow sync",
+        "fr": "Autoriser la synchro",
+        "de": "Synchronisieren erlauben",
+        "es": "Permitir sincronizar"
+      },
+      "description": {
+        "en": "A sync makes the destination identical to the source: it deletes at the destination the files the source does not have. Off: only copies start.",
+        "fr": "Une synchro rend la destination identique à la source : elle supprime à destination les fichiers que la source n'a pas. Désactivé : seules les copies se lancent.",
+        "de": "Eine Synchronisierung macht das Ziel gleich der Quelle: Am Ziel werden die Dateien gelöscht, die die Quelle nicht hat. Aus: nur Kopien starten.",
+        "es": "Una sincronización deja el destino idéntico al origen: elimina en el destino los archivos que el origen no tiene. Desactivado: solo se inician copias."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "transfer_1_name",
+      "type": "string",
+      "label": {
+        "en": "Transfer 1: name",
+        "fr": "Transfert 1 : nom",
+        "de": "Übertragung 1: Name",
+        "es": "Transferencia 1: nombre"
+      },
+      "description": {
+        "en": "Shown on the widget button and in the scenes. Empty: \"Transfer 1\".",
+        "fr": "Affiché sur le bouton du widget et dans les scènes. Vide : « Transfert 1 ».",
+        "de": "Auf der Widget-Schaltfläche und in den Szenen angezeigt. Leer: „Übertragung 1“.",
+        "es": "Se muestra en el botón del widget y en las escenas. Vacío: «Transferencia 1»."
+      },
+      "placeholder": {
+        "en": "e.g. Photos",
+        "fr": "ex. Photos",
+        "de": "z. B. Fotos",
+        "es": "p. ej. Fotos"
+      },
+      "required": false
+    },
+    {
+      "key": "transfer_1_mode",
+      "type": "select",
+      "label": {
+        "en": "Transfer 1: mode",
+        "fr": "Transfert 1 : mode",
+        "de": "Übertragung 1: Modus",
+        "es": "Transferencia 1: modo"
+      },
+      "required": false,
+      "default": "copy",
+      "options": [
+        {
+          "value": "copy",
+          "label": {
+            "en": "Copy (deletes nothing)",
+            "fr": "Copie (ne supprime rien)",
+            "de": "Kopie (löscht nichts)",
+            "es": "Copia (no elimina nada)"
+          }
+        },
+        {
+          "value": "sync",
+          "label": {
+            "en": "Sync (deletes at the destination)",
+            "fr": "Synchro (supprime à destination)",
+            "de": "Synchronisierung (löscht am Ziel)",
+            "es": "Sincronización (elimina en el destino)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "transfer_1_source",
+      "type": "string",
+      "label": {
+        "en": "Transfer 1: source",
+        "fr": "Transfert 1 : source",
+        "de": "Übertragung 1: Quelle",
+        "es": "Transferencia 1: origen"
+      },
+      "placeholder": {
+        "en": "e.g. /srv/photos",
+        "fr": "ex. /srv/photos",
+        "de": "z. B. /srv/photos",
+        "es": "p. ej. /srv/photos"
+      },
+      "required": false
+    },
+    {
+      "key": "transfer_1_destination",
+      "type": "string",
+      "label": {
+        "en": "Transfer 1: destination",
+        "fr": "Transfert 1 : destination",
+        "de": "Übertragung 1: Ziel",
+        "es": "Transferencia 1: destino"
+      },
+      "placeholder": {
+        "en": "e.g. gdrive:Backup/photos",
+        "fr": "ex. gdrive:Sauvegarde/photos",
+        "de": "z. B. gdrive:Backup/fotos",
+        "es": "p. ej. gdrive:Copia/fotos"
+      },
+      "required": false
+    },
+    {
+      "key": "transfer_2_name",
+      "type": "string",
+      "label": {
+        "en": "Transfer 2: name",
+        "fr": "Transfert 2 : nom",
+        "de": "Übertragung 2: Name",
+        "es": "Transferencia 2: nombre"
+      },
+      "description": {
+        "en": "Shown on the widget button and in the scenes. Empty: \"Transfer 2\".",
+        "fr": "Affiché sur le bouton du widget et dans les scènes. Vide : « Transfert 2 ».",
+        "de": "Auf der Widget-Schaltfläche und in den Szenen angezeigt. Leer: „Übertragung 2“.",
+        "es": "Se muestra en el botón del widget y en las escenas. Vacío: «Transferencia 2»."
+      },
+      "placeholder": {
+        "en": "e.g. Photos",
+        "fr": "ex. Photos",
+        "de": "z. B. Fotos",
+        "es": "p. ej. Fotos"
+      },
+      "required": false
+    },
+    {
+      "key": "transfer_2_mode",
+      "type": "select",
+      "label": {
+        "en": "Transfer 2: mode",
+        "fr": "Transfert 2 : mode",
+        "de": "Übertragung 2: Modus",
+        "es": "Transferencia 2: modo"
+      },
+      "required": false,
+      "default": "copy",
+      "options": [
+        {
+          "value": "copy",
+          "label": {
+            "en": "Copy (deletes nothing)",
+            "fr": "Copie (ne supprime rien)",
+            "de": "Kopie (löscht nichts)",
+            "es": "Copia (no elimina nada)"
+          }
+        },
+        {
+          "value": "sync",
+          "label": {
+            "en": "Sync (deletes at the destination)",
+            "fr": "Synchro (supprime à destination)",
+            "de": "Synchronisierung (löscht am Ziel)",
+            "es": "Sincronización (elimina en el destino)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "transfer_2_source",
+      "type": "string",
+      "label": {
+        "en": "Transfer 2: source",
+        "fr": "Transfert 2 : source",
+        "de": "Übertragung 2: Quelle",
+        "es": "Transferencia 2: origen"
+      },
+      "placeholder": {
+        "en": "e.g. /srv/photos",
+        "fr": "ex. /srv/photos",
+        "de": "z. B. /srv/photos",
+        "es": "p. ej. /srv/photos"
+      },
+      "required": false
+    },
+    {
+      "key": "transfer_2_destination",
+      "type": "string",
+      "label": {
+        "en": "Transfer 2: destination",
+        "fr": "Transfert 2 : destination",
+        "de": "Übertragung 2: Ziel",
+        "es": "Transferencia 2: destino"
+      },
+      "placeholder": {
+        "en": "e.g. gdrive:Backup/photos",
+        "fr": "ex. gdrive:Sauvegarde/photos",
+        "de": "z. B. gdrive:Backup/fotos",
+        "es": "p. ej. gdrive:Copia/fotos"
+      },
+      "required": false
+    },
+    {
+      "key": "transfer_3_name",
+      "type": "string",
+      "label": {
+        "en": "Transfer 3: name",
+        "fr": "Transfert 3 : nom",
+        "de": "Übertragung 3: Name",
+        "es": "Transferencia 3: nombre"
+      },
+      "description": {
+        "en": "Shown on the widget button and in the scenes. Empty: \"Transfer 3\".",
+        "fr": "Affiché sur le bouton du widget et dans les scènes. Vide : « Transfert 3 ».",
+        "de": "Auf der Widget-Schaltfläche und in den Szenen angezeigt. Leer: „Übertragung 3“.",
+        "es": "Se muestra en el botón del widget y en las escenas. Vacío: «Transferencia 3»."
+      },
+      "placeholder": {
+        "en": "e.g. Photos",
+        "fr": "ex. Photos",
+        "de": "z. B. Fotos",
+        "es": "p. ej. Fotos"
+      },
+      "required": false
+    },
+    {
+      "key": "transfer_3_mode",
+      "type": "select",
+      "label": {
+        "en": "Transfer 3: mode",
+        "fr": "Transfert 3 : mode",
+        "de": "Übertragung 3: Modus",
+        "es": "Transferencia 3: modo"
+      },
+      "required": false,
+      "default": "copy",
+      "options": [
+        {
+          "value": "copy",
+          "label": {
+            "en": "Copy (deletes nothing)",
+            "fr": "Copie (ne supprime rien)",
+            "de": "Kopie (löscht nichts)",
+            "es": "Copia (no elimina nada)"
+          }
+        },
+        {
+          "value": "sync",
+          "label": {
+            "en": "Sync (deletes at the destination)",
+            "fr": "Synchro (supprime à destination)",
+            "de": "Synchronisierung (löscht am Ziel)",
+            "es": "Sincronización (elimina en el destino)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "transfer_3_source",
+      "type": "string",
+      "label": {
+        "en": "Transfer 3: source",
+        "fr": "Transfert 3 : source",
+        "de": "Übertragung 3: Quelle",
+        "es": "Transferencia 3: origen"
+      },
+      "placeholder": {
+        "en": "e.g. /srv/photos",
+        "fr": "ex. /srv/photos",
+        "de": "z. B. /srv/photos",
+        "es": "p. ej. /srv/photos"
+      },
+      "required": false
+    },
+    {
+      "key": "transfer_3_destination",
+      "type": "string",
+      "label": {
+        "en": "Transfer 3: destination",
+        "fr": "Transfert 3 : destination",
+        "de": "Übertragung 3: Ziel",
+        "es": "Transferencia 3: destino"
+      },
+      "placeholder": {
+        "en": "e.g. gdrive:Backup/photos",
+        "fr": "ex. gdrive:Sauvegarde/photos",
+        "de": "z. B. gdrive:Backup/fotos",
+        "es": "p. ej. gdrive:Copia/fotos"
+      },
+      "required": false
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "job_succeeded",
+      "label": {
+        "en": "A job succeeds",
+        "fr": "Une tâche réussit",
+        "de": "Ein Auftrag gelingt",
+        "es": "Una tarea se completa"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A copy or a sync of rclone ends without error: started by Gladys, or elsewhere and seen running.",
+        "fr": "Une copie ou une synchro de rclone se termine sans erreur : lancée par Gladys, ou ailleurs et vue en cours.",
+        "de": "Eine Kopie oder Synchronisierung von rclone endet ohne Fehler: von Gladys gestartet oder anderswo und laufend gesehen.",
+        "es": "Una copia o sincronización de rclone termina sin errores: iniciada por Gladys, o en otro sitio y vista en curso."
       },
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
+          "key": "transfer",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Transfers (empty: any)",
+            "fr": "Transferts (vide : tous)",
+            "de": "Übertragungen (leer: alle)",
+            "es": "Transferencias (vacío: todas)"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "1",
+              "label": {
+                "en": "Transfer 1",
+                "fr": "Transfert 1",
+                "de": "Übertragung 1",
+                "es": "Transferencia 1"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "Transfer 2",
+                "fr": "Transfert 2",
+                "de": "Übertragung 2",
+                "es": "Transferencia 2"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "Transfer 3",
+                "fr": "Transfert 3",
+                "de": "Übertragung 3",
+                "es": "Transferencia 3"
+              }
+            },
+            {
+              "value": "other",
+              "label": {
+                "en": "Jobs started elsewhere",
+                "fr": "Tâches lancées ailleurs",
+                "de": "Anderswo gestartete Aufträge",
+                "es": "Tareas iniciadas en otro sitio"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "transfer",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Transfer (1, 2, 3 or other)",
+            "fr": "Transfert (1, 2, 3 ou other)",
+            "de": "Übertragung (1, 2, 3 oder other)",
+            "es": "Transferencia (1, 2, 3 u other)"
+          }
+        },
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          }
+        },
+        {
+          "key": "mode",
+          "type": "string",
+          "label": {
+            "en": "Mode (copy or sync)",
+            "fr": "Mode (copy ou sync)",
+            "de": "Modus (copy oder sync)",
+            "es": "Modo (copy o sync)"
+          }
+        },
+        {
+          "key": "source",
+          "type": "string",
+          "label": {
+            "en": "Source",
+            "fr": "Source",
+            "de": "Quelle",
+            "es": "Origen"
+          }
+        },
+        {
+          "key": "destination",
+          "type": "string",
+          "label": {
+            "en": "Destination",
+            "fr": "Destination",
+            "de": "Ziel",
+            "es": "Destino"
+          }
+        },
+        {
+          "key": "duration_seconds",
+          "type": "number",
+          "label": {
+            "en": "Duration (seconds)",
+            "fr": "Durée (secondes)",
+            "de": "Dauer (Sekunden)",
+            "es": "Duración (segundos)"
+          }
+        },
+        {
+          "key": "files",
+          "type": "number",
+          "label": {
+            "en": "Files transferred",
+            "fr": "Fichiers transférés",
+            "de": "Übertragene Dateien",
+            "es": "Archivos transferidos"
+          }
+        },
+        {
+          "key": "size",
+          "type": "string",
+          "label": {
+            "en": "Size transferred",
+            "fr": "Taille transférée",
+            "de": "Übertragene Größe",
+            "es": "Tamaño transferido"
+          }
+        }
+      ]
+    },
+    {
+      "key": "job_failed",
+      "label": {
+        "en": "A job fails",
+        "fr": "Une tâche échoue",
+        "de": "Ein Auftrag schlägt fehl",
+        "es": "Una tarea falla"
+      },
+      "description": {
+        "en": "A copy or a sync of rclone ends with an error, or is lost because rclone restarted.",
+        "fr": "Une copie ou une synchro de rclone se termine en erreur, ou est perdue parce que rclone a redémarré.",
+        "de": "Eine Kopie oder Synchronisierung von rclone endet mit einem Fehler oder geht durch einen Neustart von rclone verloren.",
+        "es": "Una copia o sincronización de rclone termina con un error, o se pierde porque rclone se reinició."
+      },
+      "fields": [
+        {
+          "key": "transfer",
+          "type": "multi_select",
+          "label": {
+            "en": "Transfers (empty: any)",
+            "fr": "Transferts (vide : tous)",
+            "de": "Übertragungen (leer: alle)",
+            "es": "Transferencias (vacío: todas)"
+          },
+          "options": [
+            {
+              "value": "1",
+              "label": {
+                "en": "Transfer 1",
+                "fr": "Transfert 1",
+                "de": "Übertragung 1",
+                "es": "Transferencia 1"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "Transfer 2",
+                "fr": "Transfert 2",
+                "de": "Übertragung 2",
+                "es": "Transferencia 2"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "Transfer 3",
+                "fr": "Transfert 3",
+                "de": "Übertragung 3",
+                "es": "Transferencia 3"
+              }
+            },
+            {
+              "value": "other",
+              "label": {
+                "en": "Jobs started elsewhere",
+                "fr": "Tâches lancées ailleurs",
+                "de": "Anderswo gestartete Aufträge",
+                "es": "Tareas iniciadas en otro sitio"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "transfer",
+          "type": "string",
+          "label": {
+            "en": "Transfer (1, 2, 3 or other)",
+            "fr": "Transfert (1, 2, 3 ou other)",
+            "de": "Übertragung (1, 2, 3 oder other)",
+            "es": "Transferencia (1, 2, 3 u other)"
+          }
+        },
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          }
+        },
+        {
+          "key": "mode",
+          "type": "string",
+          "label": {
+            "en": "Mode (copy or sync)",
+            "fr": "Mode (copy ou sync)",
+            "de": "Modus (copy oder sync)",
+            "es": "Modo (copy o sync)"
+          }
+        },
+        {
+          "key": "source",
+          "type": "string",
+          "label": {
+            "en": "Source",
+            "fr": "Source",
+            "de": "Quelle",
+            "es": "Origen"
+          }
+        },
+        {
+          "key": "destination",
+          "type": "string",
+          "label": {
+            "en": "Destination",
+            "fr": "Destination",
+            "de": "Ziel",
+            "es": "Destino"
+          }
+        },
+        {
+          "key": "duration_seconds",
+          "type": "number",
+          "label": {
+            "en": "Duration (seconds)",
+            "fr": "Durée (secondes)",
+            "de": "Dauer (Sekunden)",
+            "es": "Duración (segundos)"
+          }
+        },
+        {
+          "key": "message",
+          "type": "string",
+          "label": {
+            "en": "Error message",
+            "fr": "Message d'erreur",
+            "de": "Fehlermeldung",
+            "es": "Mensaje de error"
+          }
+        },
+        {
+          "key": "errors",
+          "type": "number",
+          "label": {
+            "en": "Errors",
+            "fr": "Erreurs",
+            "de": "Fehler",
+            "es": "Errores"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "start_transfer",
+      "label": {
+        "en": "Start a transfer",
+        "fr": "Lancer un transfert",
+        "de": "Übertragung starten",
+        "es": "Iniciar una transferencia"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Starts transfer 1, 2 or 3 of the configuration in the background. Its end fires \"A job succeeds\" or \"A job fails\".",
+        "fr": "Lance en arrière-plan le transfert 1, 2 ou 3 de la configuration. Sa fin déclenche « Une tâche réussit » ou « Une tâche échoue ».",
+        "de": "Startet Übertragung 1, 2 oder 3 der Konfiguration im Hintergrund. Das Ende löst „Ein Auftrag gelingt“ oder „Ein Auftrag schlägt fehl“ aus.",
+        "es": "Inicia en segundo plano la transferencia 1, 2 o 3 de la configuración. Su fin activa «Una tarea se completa» o «Una tarea falla»."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
+          "key": "transfer",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "label": {
+            "en": "Transfer",
+            "fr": "Transfert",
+            "de": "Übertragung",
+            "es": "Transferencia"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": "1",
+              "label": {
+                "en": "Transfer 1",
+                "fr": "Transfert 1",
+                "de": "Übertragung 1",
+                "es": "Transferencia 1"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "Transfer 2",
+                "fr": "Transfert 2",
+                "de": "Übertragung 2",
+                "es": "Transferencia 2"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "Transfer 3",
+                "fr": "Transfert 3",
+                "de": "Übertragung 3",
+                "es": "Transferencia 3"
+              }
+            }
+          ]
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "job_id",
+          "type": "number",
+          "label": {
+            "en": "Job id",
+            "fr": "N° de tâche",
+            "de": "Auftragsnummer",
+            "es": "N.º de tarea"
+          }
+        },
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "rclone",
+      "label": {
+        "en": "Rclone",
+        "fr": "Rclone",
+        "de": "Rclone",
+        "es": "Rclone"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Jobs running, speed, last job, space of the remotes, and a button per transfer.",
+        "fr": "Tâches en cours, vitesse, dernière tâche, espace des distants, un bouton par transfert.",
+        "de": "Laufende Aufträge, Tempo, letzter Auftrag, Speicher der Remotes, je Übertragung ein Knopf.",
+        "es": "Tareas en curso, velocidad, última tarea, espacio de los remotos y un botón por transferencia."
+      },
+      "icon": "upload-cloud",
+      "action_timeout_seconds": 30,
+      "settings": [
+        {
+          "key": "show_remotes",
+          "type": "boolean",
+          "label": {
+            "en": "Show the remotes",
+            "fr": "Afficher les distants",
+            "de": "Remotes anzeigen",
+            "es": "Mostrar los remotos"
+          },
+          "description": {
+            "en": "A row per remote whose storage tells its space.",
+            "fr": "Une ligne par distant dont le stockage donne son espace.",
+            "de": "Eine Zeile pro Remote, dessen Speicher seinen Platz angibt.",
+            "es": "Una fila por remoto cuyo almacenamiento indica su espacio."
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_buttons",
+          "type": "boolean",
+          "label": {
+            "en": "Show the transfer buttons",
+            "fr": "Afficher les boutons de transfert",
+            "de": "Übertragungsknöpfe anzeigen",
+            "es": "Mostrar los botones de transferencia"
+          },
+          "description": {
+            "en": "A button per transfer of the configuration. A sync asks for a confirmation.",
+            "fr": "Un bouton par transfert de la configuration. Une synchro demande confirmation.",
+            "de": "Ein Knopf pro Übertragung der Konfiguration. Eine Synchronisierung fragt nach.",
+            "es": "Un botón por transferencia de la configuración. Una sincronización pide confirmación."
+          },
+          "required": false,
+          "default": true
+        }
+      ]
     }
   ]
 }

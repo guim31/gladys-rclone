@@ -32,15 +32,19 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/app.js                        registers every SDK handler on the hub (tests use it too)
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/rclone/client.js              the rclone remote control API (HTTP seam, error kinds, parsing)
+src/hub.js                        reading timer, jobs followed, states, scene events, start
+src/devices.js                    the "Rclone" device and one device per remote (space)
+src/scenes.js                     scene action handler (manifest `scene_actions`)
+src/widgets.js                    dashboard widget handler (manifest `widgets`)
+src/texts.js                      every text sent to Gladys, four languages; ActionFailure
+src/problems.js                   one log line when a repeated failure starts, one when it ends
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (mandatory)
+test/                             node --test, against the SDK's fake Gladys and a fake rclone
+test/fixtures/rclone/             real answers of rclone 1.76.1 (rclone rcd in Docker)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -78,8 +82,8 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** is in four languages (English, French, German,
+  Spanish): action messages, manifest texts, and `docs/*.md`, kept in sync.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -259,3 +263,46 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Intégration rclone (API de contrôle à distance)
+
+- Toute méthode est un `POST /<méthode>` d'un objet JSON, réponse JSON ; une erreur est
+  `{ error, input, path, status }` avec ce statut HTTP (500 pour une opération refusée : distant
+  inconnu, `job not found`, « … doesn't support about »). 401 en texte brut pour de mauvais
+  identifiants ; **403 « authentication must be set up… »** quand `rcd` tourne sans `--rc-user`/`--rc-pass`
+  ni `--rc-no-auth` (`core/stats` et `core/version` répondent quand même) : erreur `no_auth` à part.
+- **rclone fait une tâche (job) de chaque appel**, lectures comprises (en-tête `X-Rclone-Jobid`) : le
+  client garde les identifiants de ses propres appels (`ownIds`) et le hub ne suit que les tâches
+  lancées par Gladys ou vues **encore en cours** au moment où il demande leur `job/status` (un appel
+  bref d'un autre client est déjà fini : ignoré). Une tâche venue d'ailleurs qui finit sans rien
+  transférer, vérifier ni supprimer n'est pas annoncée.
+- Les appels de l'intégration portent `_group: "gladys"` (vérifié sur 1.76 : `job/status` rend alors
+  `group: "gladys"`) : un `operations/about` abandonné après un délai dépassé tourne encore dans rclone
+  et serait sinon pris pour une tâche d'un autre client.
+- Une tâche suivie est connue par son `executeId` (rendu par `sync/*`) et son id : après un
+  redémarrage de rclone, seules les tâches d'un ancien `executeId` sont perdues, pas celle lancée juste
+  après. Le créneau d'un transfert est réservé avant le premier `await` (deux lancements simultanés).
+- `executeId` : dans `job/list` depuis ~1.68, dans la réponse de `sync/*` seulement depuis 1.72 (lu
+  dans le source de rclone par le relecteur) : sans lui, la tâche prend le run lu en dernier, et une
+  tâche n'est perdue que si les deux runs sont connus et différents.
+- Les clés des boutons du widget portent le mode (`copy_1`, `sync_2`) : un tableau de bord resté sur
+  un bouton de copie ne lance jamais la synchro que le transfert est devenu (refus en rouge).
+- L'espace des distants est lu en parallèle, 20 s au plus chacun, et ne fait jamais échouer la lecture :
+  la fin des tâches lue juste avant doit être annoncée.
+- **Une tâche finie est oubliée au bout de 60 s** (`--rc-job-expire-duration`) : pendant qu'une tâche
+  est suivie, lecture toutes les 10 s. `job/list` donne `runningIds`/`finishedIds` sur un rclone
+  récent ; sans eux, seules les tâches de Gladys sont suivies (statut demandé à chaque cycle).
+- `executeId` change à chaque redémarrage de rclone et les identifiants repartent de 1 : les tâches
+  suivies sont alors annoncées en échec (« rclone a redémarré pendant la tâche »).
+- `sync/copy` et `sync/sync` avec `_async: true` rendent `{ jobid }` tout de suite, **même pour un
+  distant inconnu** : l'erreur arrive dans `job/status` (`error`) et dans `core/stats` du groupe
+  `job/<id>` (`lastError`).
+- `core/stats` sans groupe : totaux depuis le démarrage de rclone ; la vitesse publiée est la somme
+  des `speedAvg` de `transferring` (le champ `speed` global est une moyenne depuis le début).
+- `operations/about` interroge le stockage (API cloud, quotas) : lu toutes les 30 min, après une tâche
+  et sur « Rechercher ». Un distant sans « about » (S3, B2) n'a pas d'appareil ; un distant en erreur
+  garde son appareil, pastille injoignable.
+- `/data` n'est pas utilisé : rien à persister (rclone lui-même oublie tout à son redémarrage).
+- Test réel : `rclone/rclone` en conteneur `rcd` avec deux alias locaux et un S3 factice, image de
+  l'intégration verrouillée contre le faux Gladys du SDK (`--cap-drop ALL --read-only --memory 256m`) ;
+  `core/bwlimit` ralentit une synchro pour la voir en cours.

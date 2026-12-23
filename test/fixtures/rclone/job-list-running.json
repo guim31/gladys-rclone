@@ -1,0 +1,12 @@
+{
+  "status": 200,
+  "headers": {
+    "x-rclone-jobid": "9"
+  },
+  "body": {
+    "executeId": "8cb5b07a-d2f9-4c77-887d-8cf0c5081053",
+    "finishedIds": [1, 4, 5, 7, 2, 3, 6],
+    "jobids": [3, 6, 1, 4, 5, 7, 8, 9, 2],
+    "runningIds": [8, 9]
+  }
+}

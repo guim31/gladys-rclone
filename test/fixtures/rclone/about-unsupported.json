@@ -1,0 +1,14 @@
+{
+  "status": 500,
+  "headers": {
+    "x-rclone-jobid": "5"
+  },
+  "body": {
+    "error": "S3 root doesn't support about",
+    "input": {
+      "fs": "nos3:"
+    },
+    "path": "operations/about",
+    "status": 500
+  }
+}
